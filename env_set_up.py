@@ -1,21 +1,21 @@
 import os
 
 
-def check_and_set_api_key():
-    """
-    Check if 'ai-helper-api-key' exists in environment variables.
-    If not, prompt the user to enter the key and set it.
-    """
-    api_key = os.getenv('ai-helper-api-key', 'Not Set')
+API_KEY_ENV_VAR = "ai-helper-api-key"
 
-    if api_key.__eq__('Not Set'):
-        api_key = input("Enter your AI Helper API key: ")
-        os.environ['ai-helper-api-key'] = str(api_key)
+
+def check_and_set_api_key():
+    """Prompt for an API key only when one is not already configured."""
+    api_key = os.getenv(API_KEY_ENV_VAR)
+    if not api_key:
+        api_key = input("Enter your OpenAI API key: ").strip()
+        if not api_key:
+            raise ValueError("An OpenAI API key is required.")
+        os.environ[API_KEY_ENV_VAR] = api_key
         print("API key set successfully.")
+    return api_key
 
 
 def get_api_key():
-    if os.getenv('ai-helper-api-key') is None:
-        check_and_set_api_key()
-    else:
-        return os.getenv('ai-helper-api-key')
+    """Return the configured API key, prompting if necessary."""
+    return os.getenv(API_KEY_ENV_VAR) or check_and_set_api_key()
