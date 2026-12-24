@@ -1,80 +1,92 @@
-import ai_helper
+"""Command-line entry point for AI Helper."""
+
+import json
 import os
-import message
-import env_set_up
 from datetime import datetime
 
-FILE_NAME = 'conversation.txt'
+import ai_helper
+import env_set_up
+
+FILE_NAME = "conversation.json"
 
 
 def save_to_file(message_list):
-    with open(FILE_NAME, 'w') as f:
-        for msg in message_list:
-            f.write(msg + '\n')
-
-    pass
-    # for each message in the list, put it in the file
+    """Persist a conversation as JSON without losing message metadata."""
+    with open(FILE_NAME, "w", encoding="utf-8") as conversation_file:
+        json.dump(message_list, conversation_file, indent=2, ensure_ascii=False)
 
 
 def create_new_chat():
-    print('New chat\n')
-    print('Instruction: enter your message, and hit enter. \nEnter \'quit\' if you want to end the chat.\n')
-
-    user_message = ''
+    print("New chat\n")
+    print("Enter your message and press Return. Type 'quit' to finish.\n")
     message_list = []
-
     while True:
-        user_message = input('Enter message: ')
-        user_message = user_message.strip()
-        if user_message == 'quit':
-            # if the message_list's length > 0, save it to the file by using save_to_file function
+        user_message = input("You: ").strip()
+        if user_message.lower() == "quit":
             break
-        else:
-            response = ai_helper.send_message(user_message)
-            print('ChatGPT: ' + response)
-            # create a message object and add it to message_list
-            current_time = datetime.now().time()
-            message_from_user = message.Message(current_time, 'user', response)
-            message_from_ai = message.Message(current_time, 'ChatGPT', response)
-            message_list.append(message_from_user)
-            message_list.append(message_from_ai)
-
+        if not user_message:
+            print("Please enter a message.")
+            continue
+        response = ai_helper.send_message(user_message)
+        timestamp = datetime.now().isoformat(timespec="seconds")
+        message_list.extend([
+            {"time": timestamp, "author": "user", "content": user_message},
+            {"time": timestamp, "author": "assistant", "content": response},
+        ])
+        print(f"ChatGPT: {response}")
+    if message_list:
+        save_to_file(message_list)
+        print(f"Conversation saved to {FILE_NAME}.")
     print("Program ended.")
 
 
 def load_latest_chat():
+    """Display the most recently saved conversation, if one exists."""
     if not os.path.isfile(FILE_NAME):
-        print('No chat\nPress 1 to create new\n Press 2 to exit')
-
-        if input("Enter: ") == '1':
-            create_new_chat()
-        else:
-            exit(0)
-
-    for line in FILE_NAME:
-        print(line)
+        print("No saved conversation found.")
+        return
+    with open(FILE_NAME, "r", encoding="utf-8") as conversation_file:
+        contents = conversation_file.read().strip()
+    if not contents:
+        print("The saved conversation is empty.")
+        return
+    try:
+        messages = json.loads(contents)
+    except json.JSONDecodeError:
+        print(contents)  # Backward compatibility with old plain-text files.
+        return
+    for item in messages:
+        author = item.get("author", "unknown").capitalize()
+        timestamp = item.get("time", "")
+        content = item.get("content", "")
+        print(f"[{timestamp}] {author}: {content}")
 
 
 def delete_chat():
+    """Delete the saved conversation if it exists."""
     if os.path.isfile(FILE_NAME):
-        del FILE_NAME
+        os.remove(FILE_NAME)
+        print("Conversation deleted.")
+    else:
+        print("No saved conversation to delete.")
 
 
-# initial setup
-print('Welcome to AI Helper!')
-env_set_up.check_and_set_api_key()
+def main():
+    print("Welcome to AI Helper!")
+    env_set_up.check_and_set_api_key()
+    print("\nPress 1 for a new chat")
+    print("Press 2 to load the latest chat")
+    print("Press 3 to clear the saved chat")
+    choice = input("User: ").strip()
+    if choice == "1":
+        create_new_chat()
+    elif choice == "2":
+        load_latest_chat()
+    elif choice == "3":
+        delete_chat()
+    else:
+        print("Invalid option. Choose 1, 2, or 3.")
 
-print('Press 1 for new chat\nPress 2 to load latest chat\nPress 3 to clear chat')
-user_input = input("User: ")
 
-if user_input == '1':
-    print('User opts for a new chat.')
-    create_new_chat()
-
-
-elif user_input == '2':
-    print('User opts to load latest chat.')
-    load_latest_chat()
-else:
-    print('User opts to delete chat permanently.')
-    delete_chat()
+if __name__ == "__main__":
+    main()
